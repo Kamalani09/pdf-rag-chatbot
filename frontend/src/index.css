@@ -1,0 +1,2 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0b0e14; background-image: radial-gradient(circle at 15% 0%, rgba(201,162,39,0.06), transparent 40%), radial-gradient(circle at 85% 100%, rgba(122,155,142,0.05), transparent 40%); }

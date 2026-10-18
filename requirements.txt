@@ -1,0 +1,7 @@
+chromadb
+langchain-text-splitters
+requests
+pypdf
+python-dotenv
+flask
+flask-cors
