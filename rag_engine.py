@@ -179,12 +179,13 @@ def generate_summary_and_questions(collection_name):
 </excerpt>
 
 Instructions:
-1. Write a 2-sentence overview summary of what this document covers.
-2. Formulate exactly 3 short, specific questions a user would likely ask about it.
+1. Summarize only facts explicitly stated in the excerpt in one or two sentences.
+Use one sentence for a single fact. Never speculate about missing content or purpose.
+2. Formulate exactly 3 short questions answerable from the excerpt alone.
 
 Respond ONLY with a JSON object in this exact schema, without markdown formatting or code fences:
 {{
-  "summary": "Two sentence overview here.",
+  "summary": "Brief factual overview here.",
   "suggestions": [
     "Question 1?",
     "Question 2?",
