@@ -5,3 +5,8 @@ venv/
 uploads/*.pdf
 node_modules/
 chroma_db/
+
+.env.*
+!.env.example
+*.log
+uploads/
