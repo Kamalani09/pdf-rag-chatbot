@@ -16,4 +16,6 @@ services:
       - key: GROQ_MODEL
         value: openai/gpt-oss-20b
       - key: FRONTEND_ORIGIN
-        sync: false
+        value: https://archive-pdf-chatbot.vercel.app
+      - key: RETRIEVAL_MODE
+        value: bm25

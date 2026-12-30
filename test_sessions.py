@@ -113,3 +113,14 @@ class Isolation(unittest.TestCase):
             self.assertEqual(result.status_code, 413)
             self.assertFalse(api.allocated)
             self.post.assert_not_called()
+
+    def test_lightweight_ranking(self):
+        with patch.object(api.rag, "LIGHTWEIGHT", True):
+            headers = self.upload("violet")
+            name = next(iter(api.documents.values())).name
+            collection = api.rag.client.get_collection(name=name)
+            collection.add(ids=["extra"], documents=["orange blossom"], metadatas=[{"page": 2}], embeddings=[[1.0]])
+            context, sources = api.rag.retrieve_context("What is orange?", name, n_results=1)
+            self.assertEqual(sources[0]["page"], 2)
+            self.assertIn("orange blossom", context)
+            self.http.post("/reset", headers=headers)

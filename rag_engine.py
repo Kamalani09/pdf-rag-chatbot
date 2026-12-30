@@ -1,4 +1,6 @@
 import re
+import math
+from collections import Counter
 import os
 import json
 import chromadb
@@ -12,6 +14,29 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 client = chromadb.EphemeralClient()
+LIGHTWEIGHT = os.getenv("RETRIEVAL_MODE") == "bm25"
+
+
+def rank_passages(collection, question, limit):
+    """BM25 over a bounded session index, avoiding neural inference on small hosts."""
+    records = collection.get()
+    docs = records["documents"]
+    terms = lambda text: re.findall(r"\w+", text.casefold())
+    counts = [Counter(terms(doc)) for doc in docs]
+    sizes = [sum(c.values()) for c in counts]
+    average = sum(sizes) / max(len(docs), 1) or 1
+    weights = {}
+    for term in set(terms(question)):
+        frequency = sum(term in c for c in counts)
+        weights[term] = math.log((len(docs) + 1) / (frequency + 0.5))
+
+    def score(i):
+        norm = 1.2 * (0.25 + 0.75 * sizes[i] / average)
+        return sum(weight * 2.2 * counts[i][term] / (counts[i][term] + norm)
+                   for term, weight in weights.items() if term in counts[i])
+
+    best = sorted(range(len(docs)), key=score, reverse=True)[:limit]
+    return {key: [[records[key][i] for i in best]] for key in ("documents", "metadatas")}
 
 
 class DocumentLimit(ValueError):
@@ -60,7 +85,9 @@ def process_pdf(stream, collection_name):
         collection.add(
             documents=all_chunks[i:i + batch_size],
             metadatas=all_metadatas[i:i + batch_size],
-            ids=all_ids[i:i + batch_size]
+            ids=all_ids[i:i + batch_size],
+            # Chroma stores passages only in BM25 mode. Skip the ONNX model.
+            embeddings=[[1.0] for _ in all_ids[i:i + batch_size]] if LIGHTWEIGHT else None
         )
 
     return len(all_chunks)
@@ -79,6 +106,8 @@ def retrieve_context(question, collection_name, n_results=6):
                    r"(overview|key takeaways|main points)( of (this|the) (document|pdf|report))?[?.! ]*$)", question, re.I):
         samples = sample_passages(collection)
         results = {key: [[item[key][0] for item in samples]] for key in ("documents", "metadatas")}
+    elif LIGHTWEIGHT:
+        results = rank_passages(collection, question, n_results)
     else:
         results = collection.query(query_texts=[question], n_results=n_results)
 
