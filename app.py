@@ -57,7 +57,7 @@ class Document:
                 (not self.active and now - self.last_used >= IDLE_SECONDS))
 
 
-# One threaded server process owns both the registry and the ephemeral Chroma client.
+# One threaded server process owns both the registry and the ephemeral passage store.
 documents = {}
 pending_deletes = set()
 lock = threading.Lock()
@@ -137,7 +137,7 @@ def oversized(_):
 
 @app.get("/")
 def home():
-    return jsonify(status="running")
+    return jsonify(status="running", revision=os.getenv("RENDER_GIT_COMMIT", "local")[:7])
 
 
 @app.post("/upload")

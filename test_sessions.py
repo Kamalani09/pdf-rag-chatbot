@@ -119,7 +119,7 @@ class Isolation(unittest.TestCase):
             headers = self.upload("violet")
             name = next(iter(api.documents.values())).name
             collection = api.rag.client.get_collection(name=name)
-            collection.add(ids=["extra"], documents=["orange blossom"], metadatas=[{"page": 2}], embeddings=[[1.0]])
+            collection.add(ids=["extra"], documents=["orange blossom"], metadatas=[{"page": 2}])
             context, sources = api.rag.retrieve_context("What is orange?", name, n_results=1)
             self.assertEqual(sources[0]["page"], 2)
             self.assertIn("orange blossom", context)

@@ -1,0 +1,6 @@
+requests
+pypdf
+python-dotenv
+flask
+flask-cors
+gunicorn

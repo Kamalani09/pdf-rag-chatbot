@@ -3,18 +3,36 @@ import math
 from collections import Counter
 import os
 import json
-import chromadb
 import requests
 from pypdf import PdfReader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 from dotenv import load_dotenv
 
 load_dotenv()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
-client = chromadb.EphemeralClient()
 LIGHTWEIGHT = os.getenv("RETRIEVAL_MODE") == "bm25"
+if LIGHTWEIGHT:
+    from memory_store import MemoryStore
+    client = MemoryStore()
+else:
+    import chromadb
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+    client = chromadb.EphemeralClient()
+
+
+def split_passages(text):
+    start = 0
+    while start < len(text):
+        end = min(start + 500, len(text))
+        if end < len(text):
+            boundary = text.rfind(" ", start + 350, end)
+            if boundary > start:
+                end = boundary
+        yield text[start:end]
+        if end == len(text):
+            break
+        start = end - 50
 
 
 def rank_passages(collection, question, limit):
@@ -44,11 +62,11 @@ class DocumentLimit(ValueError):
 
 
 def process_pdf(stream, collection_name):
-    """Extract text page-by-page, chunk it with page metadata, and store in ChromaDB"""
+    """Extract text page-by-page, chunk it with page metadata, and index for retrieval"""
     reader = PdfReader(stream)
     if len(reader.pages) > 150:
         raise DocumentLimit("Choose a PDF with up to 150 pages.")
-    splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
+    splitter = None if LIGHTWEIGHT else RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
 
     all_chunks = []
     all_metadatas = []
@@ -64,7 +82,7 @@ def process_pdf(stream, collection_name):
 
         if len(page_text) > 250000:
             raise DocumentLimit("This page contains too much text. Split the PDF first.")
-        chunks = splitter.split_text(page_text)
+        chunks = list(split_passages(page_text)) if LIGHTWEIGHT else splitter.split_text(page_text)
         if len(all_chunks) + len(chunks) > 500:
             raise DocumentLimit("This PDF exceeds 500 passages. Split it into smaller files.")
         for chunk_idx, chunk in enumerate(chunks):
@@ -86,8 +104,6 @@ def process_pdf(stream, collection_name):
             documents=all_chunks[i:i + batch_size],
             metadatas=all_metadatas[i:i + batch_size],
             ids=all_ids[i:i + batch_size],
-            # Chroma stores passages only in BM25 mode. Skip the ONNX model.
-            embeddings=[[1.0] for _ in all_ids[i:i + batch_size]] if LIGHTWEIGHT else None
         )
 
     return len(all_chunks)
